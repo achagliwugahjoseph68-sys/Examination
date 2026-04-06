@@ -1,0 +1,11 @@
+Model Information:
+* title:	Boulder
+* source:	https://sketchfab.com/3d-models/boulder-48559653f4ab4493bce157bd6c0f6ed5
+* author:	sandmanJ24 (https://sketchfab.com/sandmanJ24)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Boulder" (https://sketchfab.com/3d-models/boulder-48559653f4ab4493bce157bd6c0f6ed5) by sandmanJ24 (https://sketchfab.com/sandmanJ24) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

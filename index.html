@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luxury VR Villa - Debugging Scene</title>
+    <!-- Offline A-Frame Script -->
+    <script src="script/aframe.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+        }
+    </style>
+
+    <script>
+        AFRAME.registerComponent('modern-fence', {
+            schema: {
+                width: { type: 'number', default: 50 },
+                depth: { type: 'number', default: 50 },
+                height: { type: 'number', default: 2.2 }
+            },
+            init: function () {
+                const w = this.data.width;
+                const d = this.data.depth;
+                const h = this.data.height;
+                const panelWidth = 3; // Refined for more detail
+
+                // Materials: dark metallic posts and wooden slats
+                const postMat = 'color: #1a1a1a; roughness: 0.8';
+                const slatMat = 'src: #wood-texture; roughness: 0.9';
+
+                const createPanel = (wx, wz, rotY) => {
+                    let panel = document.createElement('a-entity');
+                    panel.setAttribute('position', `${wx} 0 ${wz}`);
+                    panel.setAttribute('rotation', `0 ${rotY} 0`);
+
+                    let post = document.createElement('a-box');
+                    post.setAttribute('width', 0.15);
+                    post.setAttribute('height', h);
+                    post.setAttribute('depth', 0.15);
+                    post.setAttribute('position', `${panelWidth / 2} ${h / 2} 0`);
+                    post.setAttribute('material', postMat);
+                    post.setAttribute('shadow', 'cast: true; receive: true');
+                    panel.appendChild(post);
+
+                    for (let i = 0.3; i < h; i += 0.35) {
+                        let slat = document.createElement('a-box');
+                        slat.setAttribute('width', panelWidth);
+                        slat.setAttribute('height', 0.15);
+                        slat.setAttribute('depth', 0.05);
+                        slat.setAttribute('position', `0 ${i} 0.1`);
+                        slat.setAttribute('material', slatMat);
+                        slat.setAttribute('shadow', 'cast: true; receive: true');
+                        panel.appendChild(slat);
+                    }
+                    this.el.appendChild(panel);
+                };
+
+                // North
+                for (let x = -w / 2; x < w / 2; x += panelWidth) createPanel(x + panelWidth / 2, -d / 2, 0);
+
+                // South edge with Driveway Gate
+                const gateWidth = 12;
+                const gateCenter = -25; // Aligned with the project's driveway
+                for (let x = -w / 2; x < w / 2; x += panelWidth) {
+                    let panelCenterX = x + panelWidth / 2;
+                    if (panelCenterX > gateCenter - gateWidth / 2 && panelCenterX < gateCenter + gateWidth / 2) continue;
+                    createPanel(panelCenterX, d / 2, 180);
+                }
+
+                // Modern Rolling Gate
+                let gate = document.createElement('a-entity');
+                gate.setAttribute('position', `${gateCenter + 3} 0 ${d / 2 - 0.2}`);
+
+                let gPanel = document.createElement('a-box');
+                gPanel.setAttribute('width', gateWidth * 0.85);
+                gPanel.setAttribute('height', h * 0.95);
+                gPanel.setAttribute('depth', 0.08);
+                gPanel.setAttribute('position', `0 ${(h * 0.95) / 2} 0`);
+                gPanel.setAttribute('material', 'color: #111; opacity: 0.7; transparent: true');
+                gate.appendChild(gPanel);
+
+                for (let i = 0.5; i < h * 0.9; i += 0.35) {
+                    let slat = document.createElement('a-box');
+                    slat.setAttribute('width', gateWidth * 0.85);
+                    slat.setAttribute('height', 0.08);
+                    slat.setAttribute('depth', 0.12);
+                    slat.setAttribute('position', `0 ${i} 0.05`);
+                    slat.setAttribute('material', 'color: #333; metalness: 0.9; roughness: 0.2');
+                    gate.appendChild(slat);
+                }
+                this.el.appendChild(gate);
+
+                // West and East
+                for (let z = -d / 2; z < d / 2; z += panelWidth) createPanel(-w / 2, z + panelWidth / 2, 90);
+                for (let z = -d / 2; z < d / 2; z += panelWidth) createPanel(w / 2, z + panelWidth / 2, -90);
+            }
+        });
+
+        // Auto-centering Component
+        AFRAME.registerComponent('auto-center', {
+            init: function () {
+                this.el.addEventListener('model-loaded', () => {
+                    const mesh = this.el.getObject3D('mesh');
+                    if (!mesh) return;
+
+                    // Compute bonding box
+                    const box = new THREE.Box3().setFromObject(mesh);
+                    const center = box.getCenter(new THREE.Vector3());
+                    const size = box.getSize(new THREE.Vector3());
+
+                    // Offset the mesh so its bottom-center is at (0,0,0) relative to the entity
+                    mesh.position.x -= center.x;
+                    mesh.position.y -= (center.y - size.y / 2);
+                    mesh.position.z -= center.z;
+
+                    console.log('Auto-centered model:', this.el.id);
+                    console.log('Calculated size:', size.x.toFixed(2), size.y.toFixed(2), size.z.toFixed(2));
+                });
+            }
+        });
+
+        // Debugging Component
+        AFRAME.registerComponent('debug-model', {
+            init: function () {
+                this.el.addEventListener('model-loaded', () => {
+                    const mesh = this.el.getObject3D('mesh');
+                    if (!mesh) return;
+
+                    mesh.updateMatrixWorld(true);
+                    const box = new THREE.Box3().setFromObject(mesh);
+                    const size = box.getSize(new THREE.Vector3());
+                    const center = box.getCenter(new THREE.Vector3());
+
+                    console.log('Model ID:', this.el.id);
+                    console.log('World Center:', center.x.toFixed(2), center.y.toFixed(2), center.z.toFixed(2));
+                });
+            }
+        });
+        // Luxury Post-processing and Material Component
+        AFRAME.registerComponent('villa-aesthetic', {
+            init: function () {
+                this.el.addEventListener('model-loaded', () => {
+                    const mesh = this.el.getObject3D('mesh');
+                    if (!mesh) return;
+
+                    mesh.traverse(node => {
+                        if (node.isMesh) {
+                            const mat = node.material;
+                            if (!mat) return;
+
+                            const name = (mat.name || node.name || "").toUpperCase();
+
+                            // Santorini White & Blue Logic
+                            if (name.includes('STUCCO') || name.includes('WHITE') || (name.includes('PAINT') && !name.includes('BLACK'))) {
+                                mat.color.set('#ffffff'); // Brilliant White
+                                mat.roughness = 0.4;
+                                mat.metalness = 0.05;
+                            } else if (name.includes('BLUE')) {
+                                mat.color.set('#005EB8'); // Classic Santorini Blue
+                                mat.roughness = 0.3;
+                                mat.metalness = 0.1;
+                            } else if (name.includes('GLASS')) {
+                                mat.transparent = true;
+                                mat.opacity = 0.35;
+                                mat.metalness = 0.95;
+                                mat.roughness = 0.05;
+                                mat.envMapIntensity = 1.5;
+                                if (name.includes('BLUE')) mat.color.set('#a0cfff');
+                                else mat.color.set('#ffffff');
+                            } else if (name.includes('WOOD') || name.includes('WALNUT') || name.includes('OAK')) {
+                                mat.roughness = 0.85;
+                                mat.metalness = 0.05;
+                                if (name.includes('WALNUT') || name.includes('PINE')) mat.color.multiplyScalar(0.85); // Enrich dark wood
+                            } else if (name.includes('METAL') || name.includes('IRON') || name.includes('STEEL')) {
+                                mat.metalness = 1.0;
+                                mat.roughness = 0.2;
+                                if (name.includes('IRON') || name.includes('BLACK')) mat.color.set('#1a1a1a');
+                            } else if (name.includes('MARBLE')) {
+                                mat.roughness = 0.15;
+                                mat.metalness = 0.3;
+                            } else if (name.includes('CONCRETE')) {
+                                mat.roughness = 0.9;
+                                mat.color.set('#9e9e9e');
+                            }
+
+                            // Enable shadows on all villa parts
+                            node.castShadow = true;
+                            node.receiveShadow = true;
+                            mat.needsUpdate = true;
+                        }
+                    });
+                });
+            }
+        });
+
+        // Animated Water Component (Texture offset and Vertex displacement with GLTF support)
+        AFRAME.registerComponent('animate-water', {
+            schema: {
+                speedX: { type: 'number', default: 0.02 },
+                speedY: { type: 'number', default: 0.02 },
+                waveHeight: { type: 'number', default: 0.05 },
+                waveSpeed: { type: 'number', default: 1.5 },
+                targetMeshName: { type: 'string', default: 'water' }
+            },
+            init: function () {
+                this.time = 0;
+                this.waterMeshes = [];
+
+                // For basic primitive geometry
+                const mesh = this.el.getObject3D('mesh');
+                if (mesh) {
+                    this.prepareMesh(mesh);
+                }
+
+                // For GLTF Models
+                this.el.addEventListener('model-loaded', () => {
+                    const obj = this.el.getObject3D('mesh');
+                    if (obj) {
+                        let foundTarget = false;
+                        obj.traverse(node => {
+                            if (node.isMesh && (node.name.toLowerCase().includes(this.data.targetMeshName) || (node.material && node.material.name.toLowerCase().includes(this.data.targetMeshName)))) {
+                                this.prepareMesh(node);
+                                foundTarget = true;
+                            }
+                        });
+                        
+                        // If no specific mesh with 'water' in name is found, animate all child meshes
+                        if (!foundTarget) {
+                             obj.traverse(node => {
+                                 if (node.isMesh) this.prepareMesh(node);
+                             });
+                        }
+                    }
+                });
+            },
+            prepareMesh: function (mesh) {
+                // Ensure material can animate and looks like water
+                if (mesh.material) {
+                    mesh.material.transparent = true;
+                    mesh.material.opacity = 0.8;
+                    mesh.material.roughness = 0.1;
+                    mesh.material.metalness = 0.6;
+                    mesh.material.needsUpdate = true;
+                }
+                
+                // Prepare base Z for vertex animation
+                if (mesh.geometry && mesh.geometry.attributes.position) {
+                    const count = mesh.geometry.attributes.position.count;
+                    mesh.userData.baseZ = new Float32Array(count);
+                    for (let i = 0; i < count; i++) {
+                        mesh.userData.baseZ[i] = mesh.geometry.attributes.position.getZ(i);
+                    }
+                }
+                this.waterMeshes.push(mesh);
+            },
+            tick: function (time, timeDelta) {
+                this.time += timeDelta / 1000;
+                
+                for (let mesh of this.waterMeshes) {
+                    // Animate texture offset
+                    if (mesh.material && mesh.material.map) {
+                        mesh.material.map.offset.x += this.data.speedX * (timeDelta / 1000);
+                        mesh.material.map.offset.y += this.data.speedY * (timeDelta / 1000);
+                    }
+
+                    // Animate vertices for waves
+                    if (mesh.geometry && mesh.geometry.attributes.position && mesh.userData.baseZ) {
+                        const positions = mesh.geometry.attributes.position;
+                        const count = positions.count;
+                        for (let i = 0; i < count; i++) {
+                            const x = positions.getX(i);
+                            const y = positions.getY(i);
+                            const offset = Math.sin(x * 1.5 + this.time * this.data.waveSpeed) *
+                                Math.cos(y * 1.5 + this.time * this.data.waveSpeed) *
+                                this.data.waveHeight;
+                            positions.setZ(i, mesh.userData.baseZ[i] + offset);
+                        }
+                        positions.needsUpdate = true;
+                        mesh.geometry.computeVertexNormals();
+                    }
+                }
+            }
+        });
+
+        // Procedural Palm Tree Population
+        AFRAME.registerComponent('palm-populate', {
+            schema: {
+                count: { type: 'number', default: 20 },
+                model: { type: 'string', default: '#palm-model' }
+            },
+            init: function () {
+                const w = 100;
+                const d = 100;
+                const cx = -1;
+                const cz = -25.5;
+
+                // Exclusion zones to prevent palms clipping into the villa, pool, and carport
+                const excluded = [
+                    { xMin: -35, xMax: 15, zMin: -65, zMax: 5 }, // Villa footprint
+                    { xMin: 15, xMax: 45, zMin: -30, zMax: 25 }, // Pool area
+                    { xMin: -40, xMax: -10, zMin: 0, zMax: 20 }  // Carport
+                ];
+
+                let placed = 0;
+                let attempts = 0;
+
+                while (placed < this.data.count && attempts < 200) {
+                    let x = (Math.random() - 0.5) * w + cx;
+                    let z = (Math.random() - 0.5) * d + cz;
+
+                    let valid = !excluded.some(zone => x > zone.xMin && x < zone.xMax && z > zone.zMin && z < zone.zMax);
+
+                    if (valid) {
+                        let el = document.createElement('a-entity');
+                        el.setAttribute('gltf-model', this.data.model);
+                        el.setAttribute('position', `${x} 0 ${z}`);
+                        let s = 0.8 + Math.random() * 0.7; // Variable scales
+                        el.setAttribute('scale', `${s} ${s} ${s}`);
+                        el.setAttribute('rotation', `0 ${Math.random() * 360} 0`);
+                        el.setAttribute('shadow', 'cast: true; receive: true');
+                        this.el.appendChild(el);
+                        placed++;
+                    }
+                    attempts++;
+                }
+            }
+        });
+
+        // Procedural Flower Population - Optimized for loading
+        AFRAME.registerComponent('flower-populate', {
+            schema: {
+                count: { type: 'number', default: 2000 },
+                model: { type: 'string', default: 'assets/models/flowers/scene.gltf' },
+                interval: { type: 'number', default: 5 }
+            },
+            init: function () {
+                const w = 110;  // Fence width
+                const d = 110;  // Fence depth
+                const cx = -1;  // Fence center X
+                const cz = -25.5; // Fence center Z
+
+                // No exclusion zones — fill everywhere inside the fence
+                const excluded = [];
+
+                let flowersPlaced = 0;
+                const placeFlower = () => {
+                    if (flowersPlaced >= this.data.count) return;
+
+                    let x, z;
+                    let valid = false;
+                    let attempts = 0;
+
+                    while (!valid && attempts < 10) {
+                        x = (Math.random() - 0.5) * (w - 10) + cx;
+                        z = (Math.random() - 0.5) * (d - 10) + cz;
+
+                        valid = !excluded.some(zone =>
+                            x > zone.xMin && x < zone.xMax &&
+                            z > zone.zMin && z < zone.zMax
+                        );
+                        attempts++;
+                    }
+
+                    if (valid) {
+                        let el = document.createElement('a-entity');
+                        el.setAttribute('gltf-model', this.data.model);
+                        el.setAttribute('position', `${x} 0 ${z}`);
+                        let s = 0.05 + Math.random() * 0.08;
+                        el.setAttribute('scale', `${s} ${s} ${s}`);
+                        el.setAttribute('rotation', `0 ${Math.random() * 360} 0`);
+                        el.setAttribute('shadow', 'receive: true');
+                        this.el.appendChild(el);
+                    }
+                    flowersPlaced++;
+                    if (flowersPlaced < this.data.count) {
+                        setTimeout(placeFlower, this.data.interval);
+                    }
+                };
+
+                // Wait for the villa to load first, then start placing flowers
+                const villa = document.querySelector('#greek-villa');
+                if (villa) {
+                    villa.addEventListener('model-loaded', () => {
+                        console.log('Villa loaded. Starting flower population...');
+                        setTimeout(placeFlower, 1000);
+                    });
+                } else {
+                    setTimeout(placeFlower, 2000);
+                }
+            }
+        });
+    </script>
+</head>
+
+<body>
+    <a-scene renderer="physicallyCorrectLights: true; colorManagement: true; antialias: true; toneMapping: ACESFilmic"
+        shadow="type: pcfsoft" fog="type: exponential; color: #fff9e6; density: 0.002"
+        loading-screen="dotsColor: #005EB8; backgroundColor: #fff9e6">
+
+        <a-assets timeout="1000">
+            <!-- Critical Models (Needed for initial scene) -->
+            <a-asset-item id="villa-model" src="assets/models/villa_gr/scene.gltf"></a-asset-item>
+            <a-asset-item id="swimming-model" src="assets/models/swimming/scene.gltf"></a-asset-item>
+            <a-asset-item id="palm-model" src="assets/models/date_palm_and_vegetation.glb"></a-asset-item>
+            <a-asset-item id="sky-dome-model" src="assets/models/sky_dome_compressed.glb"></a-asset-item>
+            <a-asset-item id="street-light-model" src="assets/models/street_light_lamp_compressed.glb"></a-asset-item>
+
+            <!-- Textures (Core environment) -->
+            <img id="sky-texture" src="assets/textures/sky.png">
+            <img id="grass-texture" src="assets/textures/grass.png">
+            <img id="stone-texture" src="assets/textures/stone.png">
+
+            <!-- Non-critical Textures -->
+            <img id="water-texture" src="assets/textures/water.png" loading="lazy">
+            <img id="wood-texture" src="assets/textures/wood.png" loading="lazy">
+            <img id="marble-texture" src="assets/textures/marble.png" loading="lazy">
+        </a-assets>
+
+        <!-- Perimeter Fence (Expanded 110x110 estate) -->
+        <a-entity modern-fence="width: 110; depth: 110; height: 1.5" position="-1 0 -25.5"></a-entity>
+
+        <!-- Environment: Sky -->
+        <a-sky src="#sky-texture" rotation="0 -90 0"></a-sky>
+
+        <!-- Enhanced Surroundings: Compressed Sky Dome Model -->
+        <a-entity id="sky-dome" gltf-model="#sky-dome-model" position="0 -5 0" scale="10 10 10"
+            shadow="receive: false"></a-entity>
+
+        <!-- Greek Villa Architecture (Auto-centered and Painted with Luxury Aesthetic) -->
+        <a-entity id="greek-villa" gltf-model="#villa-model" position="-1 0 -25.5" rotation="0 0 0" scale="1 1 1"
+            auto-center debug-model villa-aesthetic shadow="cast: true; receive: true">
+        </a-entity>
+
+        <!-- Swimming Pool at the side of the villa -->
+        <a-entity id="swimming-pool" gltf-model="#swimming-model" position="25 1.3 3" scale="1 1 1"
+            shadow="cast: true; receive: true" color="#005EB8" animate-water="speedX: 0.05; speedY: 0.05; waveHeight: 0.05; waveSpeed: 2.0; targetMeshName: water">
+        </a-entity>
+
+        <!-- Environment: Nature Flowers (Inside fence corners) -->
+        <!-- Fence spans X: -56 to 54, Z: -80.5 to 29.5 -->
+        <a-entity id="meadow-ne" gltf-model="assets/models/flowers/scene.gltf" position="45 0 -70" scale="1.2 1.2 1.2"
+            shadow="receive: true"></a-entity>
+        <a-entity id="meadow-nw" gltf-model="assets/models/flowers/scene.gltf" position="-46 0 -70" scale="1.2 1.2 1.2"
+            shadow="receive: true"></a-entity>
+        <a-entity id="meadow-se" gltf-model="assets/models/flowers/scene.gltf" position="45 0 20" scale="1.2 1.2 1.2"
+            shadow="receive: true"></a-entity>
+        <a-entity id="meadow-sw" gltf-model="assets/models/flowers/scene.gltf" position="-46 0 20" scale="1.2 1.2 1.2"
+            shadow="receive: true"></a-entity>
+
+        <!-- Interior Flower Bed Population (2000 instances, full fence fill) -->
+        <a-entity flower-populate="count: 2000; interval: 5; model: assets/models/flowers/scene.gltf"></a-entity>
+
+        <!-- Date Palm Trees scattered around the estate -->
+        <a-entity palm-populate="count: 100; model: #palm-model"></a-entity>
+
+        <!-- ===== GRASS BEDS AROUND VILLA (villa at 0, 0, -35) ===== -->
+
+        <!-- Front of villa (south face, z ~ -15 to -20) -->
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-18 0 -18" scale="0.04 0.04 0.04"
+            rotation="0 0 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-12 0 -18" scale="0.05 0.05 0.05"
+            rotation="0 40 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-6  0 -17" scale="0.04 0.04 0.04"
+            rotation="0 80 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="0   0 -17" scale="0.05 0.05 0.05"
+            rotation="0 120 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="6   0 -18" scale="0.04 0.04 0.04"
+            rotation="0 200 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="12  0 -18" scale="0.05 0.05 0.05"
+            rotation="0 260 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="18  0 -19" scale="0.04 0.04 0.04"
+            rotation="0 310 0" shadow="receive:true"></a-entity>
+
+        <!-- Back of villa (north face, z ~ -50 to -55) -->
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-18 0 -53" scale="0.05 0.05 0.05"
+            rotation="0 15 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-10 0 -54" scale="0.04 0.04 0.04"
+            rotation="0 70 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="0   0 -54" scale="0.05 0.05 0.05"
+            rotation="0 130 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="10  0 -53" scale="0.04 0.04 0.04"
+            rotation="0 220 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="18  0 -53" scale="0.05 0.05 0.05"
+            rotation="0 300 0" shadow="receive:true"></a-entity>
+
+        <!-- Left side of villa (west face, x ~ -20 to -22) -->
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-21 0 -22" scale="0.05 0.05 0.05"
+            rotation="0 50 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-22 0 -28" scale="0.04 0.04 0.04"
+            rotation="0 100 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-21 0 -35" scale="0.05 0.05 0.05"
+            rotation="0 160 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-22 0 -42" scale="0.04 0.04 0.04"
+            rotation="0 230 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-21 0 -48" scale="0.05 0.05 0.05"
+            rotation="0 290 0" shadow="receive:true"></a-entity>
+
+        <!-- Right side of villa (east face, x ~ 20 to 22) -->
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="21 0 -22" scale="0.04 0.04 0.04"
+            rotation="0 30 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="22 0 -28" scale="0.05 0.05 0.05"
+            rotation="0 90 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="21 0 -35" scale="0.04 0.04 0.04"
+            rotation="0 150 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="22 0 -42" scale="0.05 0.05 0.05"
+            rotation="0 210 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="21 0 -48" scale="0.04 0.04 0.04"
+            rotation="0 270 0" shadow="receive:true"></a-entity>
+
+        <!-- Open lawn fills (scattered inside fence, avoiding villa footprint) -->
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-30 0 -10" scale="0.06 0.06 0.06"
+            rotation="0 45 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-35 0 -30" scale="0.05 0.05 0.05"
+            rotation="0 135 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-35 0 -50" scale="0.06 0.06 0.06"
+            rotation="0 200 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-30 0 -60" scale="0.05 0.05 0.05"
+            rotation="0 10 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="0   0 -62" scale="0.06 0.06 0.06"
+            rotation="0 80 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="30  0 -60" scale="0.05 0.05 0.05"
+            rotation="0 160 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="35  0 -45" scale="0.06 0.06 0.06"
+            rotation="0 240 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="35  0 -20" scale="0.05 0.05 0.05"
+            rotation="0 320 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="30  0 0" scale="0.06 0.06 0.06"
+            rotation="0 55 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="10  0 8" scale="0.05 0.05 0.05"
+            rotation="0 185 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-10 0 10" scale="0.06 0.06 0.06"
+            rotation="0 270 0" shadow="receive:true"></a-entity>
+        <a-entity gltf-model="assets/models/flowers/scene.gltf" position="-38 0 5" scale="0.05 0.05 0.05"
+            rotation="0 330 0" shadow="receive:true"></a-entity>
+
+        <!-- Environment: Grass Plain -->
+        <a-plane id="ground" src="#grass-texture" repeat="100 100" rotation="-90 0 0" width="400" height="400">
+        </a-plane>
+
+
+
+
+
+
+
+        <!-- Architecture: Stepping Stones & Path Lights -->
+        <a-entity id="walkway">
+            <!-- Stepping stones -->
+            <a-box id="step1" src="#stone-texture" position="15 0.03 60" width="3" height="0.1" depth="3"
+                shadow="receive: true"></a-box>
+            <a-box id="step2" src="#stone-texture" position="18 0.03 54" width="3" height="0.1" depth="3"
+                shadow="receive: true"></a-box>
+            <a-box id="step3" src="#stone-texture" position="15 0.03 48" width="3" height="0.1" depth="3"
+                shadow="receive: true"></a-box>
+            <a-box id="step4" src="#stone-texture" position="12 0.03 42" width="3" height="0.1" depth="3"
+                shadow="receive: true"></a-box>
+            <!-- Solar path lights (Similar touch to luxury properties) -->
+            <a-cylinder radius="0.05" height="0.8" position="-17 0.4 80" material="color: #333"></a-cylinder>
+            <a-light type="point" color="#fff" intensity="0.5" position="-17 0.8 80" distance="5"></a-light>
+            <a-cylinder radius="0.05" height="0.8" position="-17 0.4 60" material="color: #333"></a-cylinder>
+            <a-light type="point" color="#fff" intensity="0.5" position="-17 0.8 60" distance="5"></a-light>
+        </a-entity>
+
+        <!-- Compressed Street Lamps (Enhancing Surroundings) -->
+        <a-entity id="street-lamps">
+            <a-entity gltf-model="#street-light-model" position="-22 0 35" scale="1 1 1"
+                shadow="cast: true; receive: true"></a-entity>
+            <a-entity gltf-model="#street-light-model" position="-12 0 35" scale="1 1 1"
+                shadow="cast: true; receive: true"></a-entity>
+            <a-entity gltf-model="#street-light-model" position="15 0 20" scale="1 1 1"
+                shadow="cast: true; receive: true"></a-entity>
+            <a-entity gltf-model="#street-light-model" position="40 0 20" scale="1 1 1"
+                shadow="cast: true; receive: true"></a-entity>
+            <a-entity gltf-model="#street-light-model" position="40 0 -35" scale="1 1 1"
+                shadow="cast: true; receive: true"></a-entity>
+            <a-entity gltf-model="#street-light-model" position="15 0 -35" scale="1 1 1"
+                shadow="cast: true; receive: true"></a-entity>
+        </a-entity>
+
+        <!-- Architecture: Luxury Glass Carport (Inside fence perimeter) -->
+        <a-entity id="carport" position="-25 0 5">
+            <!-- Polished Marble Foundation -->
+            <a-box width="24" height="0.2" depth="18" material="src: #marble-texture; repeat: 4 3" position="0 0.1 0"
+                shadow="receive: true"></a-box>
+            <!-- Sleek Cantilever Roof -->
+            <a-box width="25" height="0.4" depth="19" position="0 3.8 0" material="color: #111"
+                shadow="cast: true; receive: true"></a-box>
+            <a-box width="24.5" height="0.1" depth="18.5" position="0 3.55 0"
+                material="src: #wood-texture; repeat: 4 2"></a-box>
+            <!-- Carport Lights -->
+            <!-- Main ceiling flood light -->
+            <a-light type="point" color="#fff5e0" intensity="3.5" position="0 3.5 0" distance="20"></a-light>
+            <!-- Side fill lights for each car bay -->
+            <a-light type="point" color="#ffedd6" intensity="1.8" position="-6 3 0" distance="12"></a-light>
+            <a-light type="point" color="#ffedd6" intensity="1.8" position="6 3 0" distance="12"></a-light>
+            <!-- Vertical Wood Slat Accents -->
+            <a-box width="0.2" height="3.5" depth="18" position="-11.9 1.75 0"
+                material="src: #wood-texture; repeat: 1 5"></a-box>
+            <a-box width="0.2" height="3.5" depth="18" position="11.9 1.75 0"
+                material="color: #333; roughness: 0.1; opacity: 0.3; transparent: true"></a-box>
+
+            <!-- Car Fleet: Dual Lamborghini Terzo Millennio + BMW Vision Neue Klasse -->
+            <a-entity gltf-model="assets/models/free__lamborghini_terzo_millennio.glb" scale="1.2 1.2 1.2"
+                position="-8 1.3 0" rotation="0 180 0" shadow="cast: true"></a-entity>
+            <a-entity gltf-model="assets/models/bmw_vision_neue_klasse.glb" scale="1.2 1.2 1.2" position="0 0 0"
+                rotation="0 180 0" shadow="cast: true"></a-entity>
+            <a-entity gltf-model="assets/models/free__lamborghini_terzo_millennio.glb" scale="1.2 1.2 1.2"
+                position="8 1.3 0" rotation="0 180 0" shadow="cast: true"></a-entity>
+        </a-entity>
+
+        <!-- Architecture: Wooden Pool Pergola (Outdoor relaxation area) -->
+        <a-entity id="pool-pergola" position="55 0 -15" rotation="0 45 0">
+            <a-box width="12" height="0.2" depth="12" position="0 0.1 0"
+                material="src: #wood-texture; repeat: 3 3"></a-box>
+            <!-- Pergola Posts -->
+            <a-box width="0.3" height="3.5" depth="0.3" position="-5.5 1.75 -5.5" material="color: #2b1d0e"></a-box>
+            <a-box width="0.3" height="3.5" depth="0.3" position="5.5 1.75 -5.5" material="color: #2b1d0e"></a-box>
+            <a-box width="0.3" height="3.5" depth="0.3" position="-5.5 1.75 5.5" material="color: #2b1d0e"></a-box>
+            <a-box width="0.3" height="3.5" depth="0.3" position="5.5 1.75 5.5" material="color: #2b1d0e"></a-box>
+            <!-- Slat Roof -->
+            <a-entity position="0 3.5 0">
+                <a-box width="12.5" height="0.1" depth="0.2" position="0 0 -5.5" material="src: #wood-texture"></a-box>
+                <a-box width="12.5" height="0.1" depth="0.2" position="0 0 -3" material="src: #wood-texture"></a-box>
+                <a-box width="12.5" height="0.1" depth="0.2" position="0 0 0" material="src: #wood-texture"></a-box>
+                <a-box width="12.5" height="0.1" depth="0.2" position="0 0 3" material="src: #wood-texture"></a-box>
+                <a-box width="12.5" height="0.1" depth="0.2" position="0 0 5.5" material="src: #wood-texture"></a-box>
+            </a-entity>
+        </a-entity>
+
+
+
+
+
+
+
+
+        <!-- Lighting: Sunny Morning Setup (Similar quality to Exam but warmer) -->
+        <a-light type="ambient" color="#FFF" intensity="1.2"></a-light>
+        <a-light type="directional" color="#fffaee" intensity="4.5" position="-25 40 20" cast-shadow="true"
+            shadow="mapSize: 2048; bias: -0.001; cameraBottom: -100; cameraTop: 100; cameraLeft: -100; cameraRight: 100">
+        </a-light>
+
+        <!-- Camera Rig: Positioned inside the fence (at z=80, with fence at z=100) -->
+        <a-entity id="rig" position="0 1.6 20">
+            <a-camera look-controls wasd-controls="acceleration: 100">
+            </a-camera>
+        </a-entity>
+    </a-scene>
+</body>
+
+</html>

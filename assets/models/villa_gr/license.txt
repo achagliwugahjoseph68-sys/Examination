@@ -1,0 +1,11 @@
+Model Information:
+* title:	Villa GR
+* source:	https://sketchfab.com/3d-models/villa-gr-59548daad6eb426c8c556ec5bb1b6721
+* author:	Tetrista (https://sketchfab.com/Tetrista)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Villa GR" (https://sketchfab.com/3d-models/villa-gr-59548daad6eb426c8c556ec5bb1b6721) by Tetrista (https://sketchfab.com/Tetrista) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
